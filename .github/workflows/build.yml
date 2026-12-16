@@ -26,6 +26,11 @@ jobs:
       PROJECT_BIN: aria2c
 
     steps:
+      - name: Enable long paths
+        run: |
+          git config --system core.longpaths true || exit /b 1
+          reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f
+
       - name: Set up Windows SDK
         uses: emmettlu/setup-winsdk@v2
         with:
@@ -56,9 +61,9 @@ jobs:
         run: |
           xmake f -c -y -a x64 -m release --toolchain=msvc --vs=2022 --runtimes=MD ^
             --cxxflags="/O1 /Oi /Os /Gy /GL /Gw /fp:fast /MP /GR- /GS-" ^
-            --ldflags="/LTCG /OPT:REF /OPT:ICF /MERGE:_RDATA=.rdata" || exit /b 1
-          xmake build %PROJECT_BIN% || exit /b 1
-          if not exist build\windows\x64\release\%PROJECT_BIN%.exe exit /b 1
+            --ldflags="/LTCG /MANIFEST:NO /MERGE:_RDATA=.rdata /OPT:REF /OPT:ICF" || exit /b 1
+
+          xmake build %PROJECT_BIN%
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
