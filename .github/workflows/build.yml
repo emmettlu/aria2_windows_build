@@ -19,7 +19,7 @@ jobs:
       run:
         shell: cmd
     env:
-      _CL_: /arch:${{ matrix.isa }}
+      _CL_: /arch:${{ matrix.isa }} /Os
       PROJECT_REPOSITORY: zeromake/aria2-zero
       PROJECT_VERSION: v2026.06.10-release.1
       PROJECT_PATH: aria2
@@ -37,16 +37,17 @@ jobs:
           version: 10.0.19041.0
 
       - name: Set up MSVC
-        uses: emmettlu/setup-msvc@v2
+        uses: emmettlu/setup-msvc@v3
         with:
           version: 143
+          prefer-size: true
 
       - name: Set up Xmake
         uses: xmake-io/github-action-setup-xmake@v1
         with:
-          xmake-version: latest
+          xmake-version: v3.1.3
 
-      - name: Checkout ${{ env.PROJECT_PATH }}
+      - name: Check out ${{ env.PROJECT_PATH }}
         uses: actions/checkout@v6
         with:
           repository: ${{ env.PROJECT_REPOSITORY }}
@@ -59,14 +60,25 @@ jobs:
         env:
           VERSION: ${{ env.PROJECT_VERSION }}
         run: |
-          xmake f -c -y -a x64 -m release --toolchain=msvc --vs=2022 --runtimes=MD ^
-            --cxxflags="/O1 /Oi /Os /Gy /GL /Gw /fp:fast /MP /GR- /GS-" ^
+          xmake f -c -y -a x64 -m release --toolchain=msvc --cc="%FILTERED_TOOLS%\x64\cl.exe" --cxx="%FILTERED_TOOLS%\x64\cl.exe" --vs=2022 --runtimes=MD ^
+            --cxxflags="/Oi /Os /Gy /GL /Gw /fp:fast /MP /GR- /GS-" ^
             --ldflags="/LTCG /MANIFEST:NO /MERGE:_RDATA=.rdata /OPT:REF /OPT:ICF" || exit /b 1
 
           xmake build %PROJECT_BIN%
 
+      - name: Verify binaries
+        uses: emmettlu/setup-msvc/verify@v3
+        with:
+          files: |
+            ${{ env.PROJECT_PATH }}/build/windows/x64/release/aria2c.exe
+
+      - name: Smoke test
+        if: matrix.isa == 'AVX2'
+        run: |
+          %PROJECT_PATH%\build\windows\x64\release\aria2c.exe --version
+
       - name: Upload artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           if-no-files-found: error
           name: ${{ env.PROJECT_BIN }}_${{ runner.os }}-${{ matrix.isa }}
