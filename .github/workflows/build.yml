@@ -60,11 +60,14 @@ jobs:
         env:
           VERSION: ${{ env.PROJECT_VERSION }}
         run: |
-          xmake f -c -y -a x64 -m release --toolchain=msvc --cc="%FILTERED_TOOLS%\x64\cl.exe" --cxx="%FILTERED_TOOLS%\x64\cl.exe" --vs=2022 --runtimes=MD ^
+          xmake f -c -y -a x64 -m release --toolchain=msvc --cc="%FILTERED_TOOLS%\x64\cl.exe" --cxx="%FILTERED_TOOLS%\x64\cl.exe" --ld="%FILTERED_TOOLS%\x64\link.exe" --vs=2022 --runtimes=MD ^
             --cxxflags="/Oi /Os /Gy /GL /Gw /fp:fast /MP /GR- /GS-" ^
             --ldflags="/LTCG /MANIFEST:NO /MERGE:_RDATA=.rdata /OPT:REF /OPT:ICF" || exit /b 1
 
           xmake build %PROJECT_BIN%
+
+      - name: Check linker invocation
+        run: if not exist "%FILTERED_TOOLS%\x64\link.exe.used" exit /b 1
 
       - name: Verify binaries
         uses: emmettlu/setup-msvc/verify@v3
